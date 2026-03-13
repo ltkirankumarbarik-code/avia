@@ -1,0 +1,125 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: userId (uid)
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (optional)
+    //   - balance: number (required)
+    //   - role: string (required, ['user', 'admin'])
+    //
+    // Collection: deposits
+    // Document ID: auto-generated
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - amount: number (required)
+    //   - utr: string (required, 12 digits)
+    //   - status: string (required, ['pending', 'approved'])
+    //   - timestamp: timestamp (required)
+    //
+    // Collection: withdrawals
+    // Document ID: auto-generated
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - amount: number (required)
+    //   - bankDetails: string (required)
+    //   - status: string (required, ['pending', 'approved'])
+    //   - timestamp: timestamp (required)
+    //
+    // Collection: config
+    // Document ID: global
+    // Fields:
+    //   - qrCodeUrl: string (optional)
+    //   - upiId: string (optional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (request.auth.token.email == "afterchoice28@gmail.com" || 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin');
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasOnly(['uid', 'email', 'balance', 'role']) &&
+             data.uid is string &&
+             data.balance is number &&
+             data.role in ['user', 'admin'];
+    }
+
+    function isValidDeposit(data) {
+      return data.keys().hasAll(['uid', 'email', 'amount', 'utr', 'status', 'timestamp']) &&
+             data.uid == request.auth.uid &&
+             data.amount is number && data.amount > 0 &&
+             data.utr is string && data.utr.size() == 12 &&
+             data.status == 'pending' &&
+             data.timestamp is timestamp;
+    }
+
+    function isValidWithdrawal(data) {
+      return data.keys().hasAll(['uid', 'email', 'amount', 'bankDetails', 'status', 'timestamp']) &&
+             data.uid == request.auth.uid &&
+             data.amount is number && data.amount > 0 &&
+             data.bankDetails is string && data.bankDetails.size() > 0 &&
+             data.status == 'pending' &&
+             data.timestamp is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                      ((isOwner(userId) && request.resource.data.role == 'user') || isAdmin());
+      allow update: if isAuthenticated() && 
+                      (isAdmin() || (isOwner(userId) && 
+                       request.resource.data.role == resource.data.role &&
+                       request.resource.data.uid == resource.data.uid));
+    }
+
+    match /deposits/{depositId} {
+      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidDeposit(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidWithdrawal(request.resource.data);
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /config/{configId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Default deny
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and balance",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "balance": { "type": "number" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["uid", "balance", "role"]
+    },
+    "DepositRequest": {
+      "title": "Deposit Request",
+      "description": "User request to deposit money",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "amount": { "type": "number" },
+        "utr": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "amount", "utr", "status", "timestamp"]
+    },
+    "WithdrawRequest": {
+      "title": "Withdraw Request",
+      "description": "User request to withdraw money",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "amount": { "type": "number" },
+        "bankDetails": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved"] },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "amount", "bankDetails", "status", "timestamp"]
+    },
+    "AppConfig": {
+      "title": "App Config",
+      "description": "Global app configuration like QR codes",
+      "type": "object",
+      "properties": {
+        "qrCodeUrl": { "type": "string" },
+        "upiId": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/deposits/{depositId}": {
+      "schema": "DepositRequest",
+      "description": "Deposit requests"
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": "WithdrawRequest",
+      "description": "Withdrawal requests"
+    },
+    "/config/global": {
+      "schema": "AppConfig",
+      "description": "Global configuration"
+    }
+  }
+}
